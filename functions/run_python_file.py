@@ -1,5 +1,25 @@
 import os
 import subprocess
+from google.genai import types
+
+
+schema_run_python_file = types.FunctionDeclaration(
+    name="run_python_file",
+    description="runs the specified python file with any arguments specified",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The python file name relative to the working_directory to run (include .py)",
+            ),
+            "args": types.Schema(
+                type=types.Type.STRING,
+                description="Optional argument to pass to the specified python file to run",
+            ),
+        },
+    ),
+)
 
 
 def run_python_file(working_directory, file_path, args=None):
