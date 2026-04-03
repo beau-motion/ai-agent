@@ -26,47 +26,55 @@ def main():
 
 
 def generate_content(user_prompt, client, messages, verbose):
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=messages,
-        config=types.GenerateContentConfig(
-            tools=[available_functions], system_instruction=system_prompt, temperature=0
-        ),
-    )
+    for _ in range(20):
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=messages,
+            config=types.GenerateContentConfig(
+                tools=[available_functions], system_instruction=system_prompt, temperature=0
+            ),
+        )
 
-    if not response.usage_metadata:
-        raise RuntimeError("Cannot retrieve token metadata")
+        if not response.usage_metadata:
+            raise RuntimeError("Cannot retrieve token metadata")
 
-    prompt_tokens = response.usage_metadata.prompt_token_count
-    response_tokens = response.usage_metadata.candidates_token_count
 
-    if verbose:
-        print(f"User prompt: {user_prompt}")
-        print(f"Prompt tokens: {prompt_tokens}")
-        print(f"Response tokens: {response_tokens}")
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate.content)
 
-    if not response.function_calls:
-        print("Response: ")
-        print(response.text)
-        return
+        prompt_tokens = response.usage_metadata.prompt_token_count
+        response_tokens = response.usage_metadata.candidates_token_count
+
+        if verbose:
+            print(f"User prompt: {user_prompt}")
+            print(f"Prompt tokens: {prompt_tokens}")
+            print(f"Response tokens: {response_tokens}")
+
+        if not response.function_calls:
+            print("Response: ")
+            print(response.text)
+            return
+        
+        function_call_result = call_function(response.function_calls[0])
+
+        if not function_call_result.parts:
+            raise Exception("Function returned no response")
+        if not function_call_result.parts[0].function_response:
+            raise Exception("No function result found")
+        if not function_call_result.parts[0].function_response.response:
+            raise Exception("No result content")
+        
+        function_results = []
+        function_results.append(function_call_result.parts[0])
+        messages.append(types.Content(role="user", parts=function_results))
+        if verbose:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
     
-    function_call_result = call_function(response.function_calls[0])
-
-    if not function_call_result.parts:
-        raise Exception("Function returned no response")
-    if not function_call_result.parts[0].function_response:
-        raise Exception("No function result found")
-    if not function_call_result.parts[0].function_response.response:
-        raise Exception("No result content")
+        for function_call in response.function_calls:
+            print(f"Calling function: {function_call.name}({function_call.args})")
     
-    function_results = []
-    function_results.append(function_call_result.parts[0])
-
-    if verbose:
-        print(f"-> {function_call_result.parts[0].function_response.response}")
- 
-    for function_call in response.function_calls:
-        print(f"Calling function: {function_call.name}({function_call.args})")
+    exit(1)
 
 
 if __name__ == "__main__":

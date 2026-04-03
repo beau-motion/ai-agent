@@ -18,7 +18,7 @@ def call_function(function_call, verbose=False):
     "get_file_content": get_file_content,
     "get_files_info": get_files_info,
     "run_python_file": run_python_file,
-    "schema_write_file": write_file,
+    "write_file": write_file,
     }
 
     function_name = function_call.name or ""
