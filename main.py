@@ -28,7 +28,7 @@ def main():
 def generate_content(user_prompt, client, messages, verbose):
     for _ in range(20):
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemma-4-31b-it",
             contents=messages,
             config=types.GenerateContentConfig(
                 tools=[available_functions], system_instruction=system_prompt, temperature=0
