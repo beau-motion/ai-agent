@@ -3,8 +3,8 @@ import argparse
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-import prompts
-import call_function
+from prompts import system_prompt
+from functions.call_function import *
 
 
 def main():
@@ -26,8 +26,6 @@ def main():
 
 
 def generate_content(user_prompt, client, messages, verbose):
-    system_prompt = prompts.system_prompt
-    available_functions = call_function.available_functions
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=messages,
@@ -35,19 +33,40 @@ def generate_content(user_prompt, client, messages, verbose):
             tools=[available_functions], system_instruction=system_prompt, temperature=0
         ),
     )
-    metadata = response.usage_metadata
-    if metadata is None:
+
+    if not response.usage_metadata:
         raise RuntimeError("Cannot retrieve token metadata")
 
-    prompt_tokens = metadata.prompt_token_count
-    response_tokens = metadata.candidates_token_count
+    prompt_tokens = response.usage_metadata.prompt_token_count
+    response_tokens = response.usage_metadata.candidates_token_count
 
     if verbose:
         print(f"User prompt: {user_prompt}")
         print(f"Prompt tokens: {prompt_tokens}")
         print(f"Response tokens: {response_tokens}")
-    print("Response: ")
-    print(response.text)
+
+    if not response.function_calls:
+        print("Response: ")
+        print(response.text)
+        return
+    
+    function_call_result = call_function(response.function_calls[0])
+
+    if not function_call_result.parts:
+        raise Exception("Function returned no response")
+    if not function_call_result.parts[0].function_response:
+        raise Exception("No function result found")
+    if not function_call_result.parts[0].function_response.response:
+        raise Exception("No result content")
+    
+    function_results = []
+    function_results.append(function_call_result.parts[0])
+
+    if verbose:
+        print(f"-> {function_call_result.parts[0].function_response.response}")
+ 
+    for function_call in response.function_calls:
+        print(f"Calling function: {function_call.name}({function_call.args})")
 
 
 if __name__ == "__main__":
